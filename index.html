@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>致我的女孩 💌</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #ffd6e7, #e0c3fc);
+      overflow-x: hidden;
+      color: #443344;
+    }
+    /* 漂浮爱心粒子 */
+    .heart {
+      position: fixed;
+      color: #ff88b0;
+      opacity: 0.45;
+      animation: float 8s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes float {
+      0% {
+        transform: translateY(100vh) rotate(0deg);
+        opacity: 0;
+      }
+      10% { opacity: 0.5; }
+      90% { opacity: 0.4; }
+      100% {
+        transform: translateY(-120px) rotate(360deg);
+        opacity: 0;
+      }
+    }
+    .container {
+      position: relative;
+      z-index: 2;
+      padding: 40px 20px 60px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 42px;
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .day-count {
+      font-size: 18px;
+      margin-bottom:16px;
+      color:#994477;
+    }
+    .music-btn{
+      border:none;
+      background:rgba(255,255,255,0.65);
+      padding:8px 16px;
+      border-radius:999px;
+      font-size:14px;
+      color:#883366;
+    }
+    .section-title{
+      font-size:20px;
+      margin:36px 0 18px;
+      text-align:center;
+    }
+    /* 相册 */
+    .gallery-wrap{
+      overflow-x:auto;
+      padding-bottom:12px;
+    }
+    .gallery{
+      display:flex;
+      gap:14px;
+      width:max-content;
+    }
+    .photo-item{
+      width:220px;
+      height:280px;
+      border-radius:16px;
+      overflow:hidden;
+      box-shadow: 0 4px 14px rgba(180,80,130,0.22);
+      flex-shrink:0;
+      cursor:pointer;
+      transition: transform 0.25s ease;
+    }
+    .photo-item:active{
+      transform: scale(0.96);
+    }
+    .photo-item img{
+      width:100%;
+      height:100%;
+      object-fit:cover;
+    }
+    /* 情书打字机 */
+    .letter-box{
+      background:rgba(255,255,255,0.68);
+      border-radius:20px;
+      padding:24px;
+      line-height:1.8;
+      font-size:16px;
+      margin-top:12px;
+      box-shadow:0 4px 16px rgba(170,70,120,0.15);
+    }
+    /* 图片放大弹窗 */
+    .preview-mask{
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,0.82);
+      z-index:99;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .preview-img{
+      max-width:100%;
+      max-height:85vh;
+      border-radius:12px;
+    }
+    .easter-heart{
+      position:fixed;
+      font-size:30px;
+      pointer-events:none;
+      animation:pop 1.2s forwards;
+      z-index:100;
+    }
+    @keyframes pop{
+      0%{transform:scale(0.3);opacity:1;}
+      100%{transform:translateY(-160px) scale(1.4);opacity:0;}
+    }
+    .tip{
+      text-align:center;
+      margin-top:24px;
+      font-size:13px;
+      color:#aa6688;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 漂浮爱心 -->
+    <div class="heart" v-for="h in hearts" :key="h.id" :style="h.style">♥</div>
+
+    <div class="container">
+      <div class="header">
+        <div class="title" @click="clickTitle">致我最爱的女孩</div>
+        <div class="day-count">我们在一起已经 {{ togetherDays }} 天啦 💓</div>
+        <button class="music-btn" @click="toggleAudio">{{ audioPlaying ? '🔇 暂停音乐' : '🎵 播放背景音乐' }}</button>
+      </div>
+
+      <div class="section-title">📸 我们的回忆</div>
+      <div class="gallery-wrap">
+        <div class="gallery">
+          <div class="photo-item" v-for="(img,idx) in photoList" :key="idx" @click="openPreview(idx)">
+            <img :src="img" alt="合照">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">💌 想对你说的话</div>
+      <div class="letter-box">{{ letterText }}</div>
+
+      <div class="tip">悄悄告诉你：多点几次上面的标题，会有小惊喜✨</div>
+    </div>
+
+    <!-- 大图预览弹窗 -->
+    <div v-if="previewShow" class="preview-mask" @click="closePreview">
+      <img class="preview-img" :src="photoList[previewIndex]" />
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, computed, onMounted } = Vue;
+    createApp({
+      setup() {
+        // ========== 【这里是你需要修改的配置区】 ==========
+        const startDate = new Date("2024-05-20"); // 你们纪念日！改成你们在一起那天
+        const photoList = ref([
+          "https://picsum.photos/id/237/600/800",
+          "https://picsum.photos/id/239/600/800",
+          "https://picsum.photos/id/240/600/800",
+          "https://picsum.photos/id/242/600/800",
+        ]);
+        const rawLetter = `
+亲爱的：
+谢谢你出现在我的生活里。
+异地的日子虽然很难，不能随时拥抱你，
+但每一次和你聊天，都让我觉得充满力量。
+我知道你经常加班很累，希望这个小小的网页，
+可以给你带来一点点开心。
+不用一直坚强，在我这里你可以安心放松。
+我想和你一起，慢慢走，去很多地方，
+收集更多属于我们的照片与故事。
+往后岁岁，我都在。
+爱你的我
+        `;
+        const bgMusicUrl = "./bgMusic.mp3"; // 背景音乐地址，放在同目录下即可
+        // =================================================
+
+        // 在一起天数
+        const togetherDays = computed(() => {
+          const now = new Date();
+          const diff = Math.floor((now - startDate) / (1000 * 60 * 60 * 24));
+          return diff;
+        })
+
+        // 打字机情书
+        const letterText = ref("");
+        let letterTimer = null;
+        function startType() {
+          let i = 0;
+          letterText.value = "";
+          clearInterval(letterTimer);
+          letterTimer = setInterval(() => {
+            if(i < rawLetter.length){
+              letterText.value += rawLetter[i];
+              i++;
+            }else clearInterval(letterTimer);
+          }, 60)
+        }
+
+        // 漂浮爱心
+        const hearts = ref([]);
+        function createHeart(){
+          const id = Date.now() + Math.random();
+          hearts.value.push({
+            id,
+            style:{
+              left: Math.random() * 100 + "vw",
+              fontSize: (12 + Math.random() * 24) + "px",
+              animationDuration: (6 + Math.random() * 5) + "s"
+            }
+          })
+          setTimeout(()=>{
+            hearts.value = hearts.value.filter(h=>h.id!==id)
+          }, 13000)
+        }
+        let heartInterval;
+
+        // 彩蛋：点击标题计数
+        const titleClickCount = ref(0);
+        function clickTitle(){
+          titleClickCount.value ++;
+          if(titleClickCount.value >=3){
+            titleClickCount.value = 0;
+            for(let i=0;i<12;i++){
+              setTimeout(()=>{
+                const dom = document.createElement("div");
+                dom.className="easter-heart";
+                dom.innerText="♥";
+                dom.style.left = Math.random()*90 + "vw";
+                dom.style.top = 20 + Math.random()*30 + "vh";
+                document.body.appendChild(dom);
+                setTimeout(()=>dom.remove(),1200)
+              }, i*80)
+            }
+          }
+        }
+
+        // 大图预览
+        const previewShow = ref(false);
+        const previewIndex = ref(0);
+        function openPreview(idx){
+          previewIndex.value = idx;
+          previewShow.value = true;
+        }
+        function closePreview(){
+          previewShow.value = false;
+        }
+
+        // 背景音乐
+        const bgmVolume = 0.5;           // 音量 0~1，温柔一点建议 0.4~0.6
+            // ============================
+
+            let audio = null;
+            const audioPlaying = ref(false);
+            const audioError = ref(false);
+
+            function initAudio() {
+                if (!audio) {
+                    audio = new Audio(bgMusicUrl);
+                    audio.loop = true;
+                    audio.volume = bgmVolume;
+                    audio.preload = "auto";
+                    audio.onerror = () => {
+                        audioError.value = true;
+                        audioPlaying.value = false;
+                        console.error("背景音乐加载失败，请检查路径或网络:", bgMusicUrl);
+                    };
+                }
+            }
+
+            function toggleAudio() {
+                initAudio();
+                if (audioError.value) {
+                    alert("音乐加载失败啦，检查一下音频文件路径～");
+                    return;
+                }
+                if (audio.paused) {
+                    audio.play().then(() => {
+                        audioPlaying.value = true;
+                    }).catch((err) => {
+                        // 浏览器自动播放被拦截、或网络失败
+                        console.error(err);
+                        audioPlaying.value = false;
+                    });
+                } else {
+                    audio.pause();
+                    audioPlaying.value = false;
+                }
+            }
+
+        onMounted(()=>{
+          startType();
+          heartInterval = setInterval(createHeart, 1200);
+        })
+        return {
+          hearts,
+          togetherDays,
+          photoList,
+          letterText,
+          previewShow,
+          previewIndex,
+          clickTitle,
+          openPreview,
+          closePreview,
+          toggleAudio,
+          audioPlaying
+        }
+      }
+    }).mount("#app")
+  </script>
+</body>
+</html>
